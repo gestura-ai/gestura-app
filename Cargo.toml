@@ -52,7 +52,7 @@ default-members = [
 [workspace.package]
 version = "0.11.2"
 edition = "2024"
-license = "LicenseRef-Gestura-Prosperity-1.0"
+license = "BSD-3-Clause"
 authors = ["Gestura AI LLC <dev@gestura.ai>"]
 repository = "https://github.com/gestura-ai/gestura-app"
 homepage = "https://gestura.ai"
@@ -60,6 +60,10 @@ description = "Intent-first AI assistant with GUI and CLI interfaces"
 
 [workspace.dependencies]
 # Core dependencies shared across crates
+# The Shared Semantic Protocol crate lives in the standalone gestura-sdk
+# repository since 2026-09-25 (SSP v0.4.0); pinned by commit until it is
+# tagged/published. Bump the rev deliberately — it is the wire contract.
+gestura-protocol = { git = "https://github.com/gestura-ai/gestura-sdk", rev = "65dfcb186c88e66064c63508f8f81e1ae81414cd" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9.34"
@@ -86,7 +90,7 @@ whisper-rs = "0.14"
 
 # CLI-specific
 clap = { version = "4", features = ["derive", "env", "wrap_help"] }
-ratatui = "0.29"
+ratatui = "0.30"
 crossterm = "0.28"
 dialoguer = "0.11"
 indicatif = "0.17"
@@ -112,7 +116,10 @@ keyring = "2.3"
 nix = { version = "0.29", features = ["signal", "process"] }
 
 # NATS messaging
-async-nats = "0.47"
+# No `nkeys` feature: we only connect by URL, and it is what pulled in
+# curve25519-dalek 4.x (RUSTSEC-2026-0620). Keep this list in sync with the
+# crates that declare async-nats directly.
+async-nats = { version = "0.47", default-features = false, features = ["server_2_10", "server_2_11", "server_2_12", "service", "ring", "jetstream", "crypto", "object-store", "kv", "websockets", "nuid"] }
 
 # Utilities
 lazy_static = "1.4"

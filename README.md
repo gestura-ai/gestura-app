@@ -397,7 +397,7 @@ pub use gestura_core::new_module::*;
 ```
 
 ### Pull Request Process
-1. Create feature branch from `main`
+1. Create feature branch from `dev` and open the pull request into `dev`
 2. Implement in the appropriate domain crate first
 3. Add tests alongside implementation
 4. Run all quality gates
@@ -410,20 +410,6 @@ pub use gestura_core::new_module::*;
 
 ## License
 
-Gestura is licensed under the **Gestura Prosperity License 1.0** (GPL-1.0), a source-available license that balances open access with sustainable development.
-
-### Free Use (No Cost)
-- ✅ Personal, hobby, and educational use
-- ✅ Non-profit organizations
-- ✅ Small businesses (<$1M annual revenue)
-- ✅ Commercial evaluation (90 days)
-- ✅ Contributing improvements back to the project
-
-### Commercial Use (>$1M Revenue)
-- 3% of revenue attributable to Gestura, OR
-- 0.5% of total annual revenue (alternative calculation)
-- Enterprise flat-fee licenses available
-
-See [LICENSE](LICENSE) for full terms and [LICENSE-FAQ.md](LICENSE-FAQ.md) for detailed guidance.
+Gestura is licensed under the [BSD 3-Clause License](LICENSE). Third-party content keeps its own license, listed in [third_party](third_party/THIRD_PARTY_NOTICES.md).
 
 **Contact**: licensing@gestura.ai

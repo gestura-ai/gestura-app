@@ -1,0 +1,7 @@
+# whisper-rs-sys builds whisper.cpp for the CPU it is compiled on unless told
+# otherwise. That fails on GitHub's macos-15 runners, and an installer built
+# that way may crash on an older CPU than the runner's. whisper-rs-sys passes
+# only CMAKE_* and WHISPER_* variables on to CMake, so the option is set in an
+# included file.
+[env]
+CMAKE_PROJECT_INCLUDE_BEFORE = { value = ".cargo/whisper-portable.cmake", relative = true }

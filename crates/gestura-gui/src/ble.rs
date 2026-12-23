@@ -18,6 +18,14 @@ pub enum BleEvent {
     FirmwareVersion(String),
     SimulatorStatus(String, SimulatorStatus),
     ConnectionLog(String, String), // device_id, log_message
+    /// Acknowledgement of a host command (protocol v0.3.0). `ok == false`
+    /// means the device refused it (e.g. trust gate) — `reason` says why.
+    CommandAck {
+        device_id: String,
+        sequence: u64,
+        ok: bool,
+        reason: Option<String>,
+    },
 }
 
 /// Gesture types detected from the ring
@@ -29,6 +37,10 @@ pub enum GestureType {
     TiltRight,
     TiltUp,
     TiltDown,
+    /// Ring bezel rotation, clockwise (protocol v0.3.0 device-truth kind).
+    RotateCw,
+    /// Ring bezel rotation, counter-clockwise.
+    RotateCcw,
 }
 
 /// Simulator status information
@@ -38,6 +50,27 @@ pub enum SimulatorStatus {
     Degraded,
     Offline,
     Error(String),
+}
+
+/// A raw GATT characteristic notification, forwarded byte-for-byte to the
+/// ring SDK's Tauri transport as the `ring-notify` event. Field names are the
+/// SDK's wire contract (`sdk/typescript/src/transport/tauri.ts`): camelCase,
+/// `bytes` as a plain number array.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RawNotification {
+    pub device_id: String,
+    /// Characteristic UUID, lowercase hyphenated.
+    pub uuid: String,
+    pub bytes: Vec<u8>,
+}
+
+fn raw_io_unsupported() -> AppError {
+    AppError::Ble(
+        "raw characteristic I/O is only available for external BLE devices (real ring or \
+         simulator over BLE), not for the internal simulator runtime"
+            .to_string(),
+    )
 }
 
 /// Ring connection status and metadata
@@ -108,6 +141,47 @@ pub trait RingManager: Send + Sync {
     async fn get_simulator_health(&self, device_id: &str) -> Result<SimulatorStatus, AppError>;
     /// Get connection logs for device
     async fn get_connection_logs(&self, device_id: &str) -> Result<Vec<String>, AppError>;
+
+    // ---- Raw GATT passthrough (the ring SDK's Tauri transport) ----
+    //
+    // The SDK owns the codec (WASM); the app owns the radio. These move bytes
+    // between them with NO decoding on this side, keyed by characteristic
+    // UUID. Only external BLE devices support them; the defaults let the
+    // internal/mock runtimes stay source-compatible.
+
+    /// Write `bytes` to characteristic `uuid` (write type chosen from the
+    /// characteristic's properties; long writes are the platform stack's job).
+    async fn raw_write(
+        &self,
+        _device_id: &str,
+        _uuid: uuid::Uuid,
+        _bytes: Vec<u8>,
+    ) -> Result<(), AppError> {
+        Err(raw_io_unsupported())
+    }
+    /// Read characteristic `uuid`'s current value.
+    async fn raw_read(&self, _device_id: &str, _uuid: uuid::Uuid) -> Result<Vec<u8>, AppError> {
+        Err(raw_io_unsupported())
+    }
+    /// Subscribe to notifications on `uuid`; they arrive on
+    /// [`RingManager::raw_notifications`].
+    async fn raw_subscribe(&self, _device_id: &str, _uuid: uuid::Uuid) -> Result<(), AppError> {
+        Err(raw_io_unsupported())
+    }
+    /// Unsubscribe from notifications on `uuid`.
+    async fn raw_unsubscribe(&self, _device_id: &str, _uuid: uuid::Uuid) -> Result<(), AppError> {
+        Err(raw_io_unsupported())
+    }
+    /// Stream of raw notifications for every device with a raw subscription
+    /// (one receiver per caller; `None` when this manager has no external
+    /// BLE backend).
+    fn raw_notifications(&self) -> Option<broadcast::Receiver<RawNotification>> {
+        None
+    }
+    /// The connected external device the SDK should bind to, if any.
+    async fn active_device(&self) -> Result<Option<String>, AppError> {
+        Ok(None)
+    }
 }
 
 /// Test haptic patterns specifically for simulators
@@ -280,18 +354,48 @@ pub fn create_ring_manager() -> Box<dyn RingManager> {
     Box::new(MockRingManager)
 }
 
-/// Haptic Harmony ring specific constants
-pub mod ring_constants {
-    /// Service UUID for Haptic Harmony ring
-    pub const HAPTIC_SERVICE_UUID: &str = "12345678-1234-5678-9abc-123456789abc";
-    /// Characteristic UUID for haptic commands
-    pub const HAPTIC_COMMAND_UUID: &str = "12345678-1234-5678-9abc-123456789abd";
-    /// Characteristic UUID for gesture events
-    pub const GESTURE_EVENT_UUID: &str = "12345678-1234-5678-9abc-123456789abe";
-    /// Characteristic UUID for battery level
-    pub const BATTERY_LEVEL_UUID: &str = "12345678-1234-5678-9abc-123456789abf";
-    /// Characteristic UUID for shared state snapshots
-    pub const STATE_SNAPSHOT_UUID: &str = "12345678-1234-5678-9abc-123456789ac1";
-    /// Characteristic UUID for OTA updates
-    pub const OTA_UPDATE_UUID: &str = "12345678-1234-5678-9abc-123456789ac0";
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The `ring-notify` payload is the SDK's wire contract
+    /// (`sdk/typescript/src/transport/tauri.ts` `NotifyPayload`): camelCase
+    /// keys and a plain byte array.
+    #[test]
+    fn raw_notification_matches_sdk_payload_shape() {
+        let n = RawNotification {
+            device_id: "dev-1".to_string(),
+            uuid: "e3b742d4-51c9-4f0e-9d26-7a48c1f0b9be".to_string(),
+            bytes: vec![1, 2, 255],
+        };
+        let json = serde_json::to_value(&n).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "deviceId": "dev-1",
+                "uuid": "e3b742d4-51c9-4f0e-9d26-7a48c1f0b9be",
+                "bytes": [1, 2, 255]
+            })
+        );
+        let back: RawNotification = serde_json::from_value(json).unwrap();
+        assert_eq!(back, n);
+    }
+
+    /// Managers without an external BLE backend refuse raw I/O explicitly
+    /// instead of pretending, and report no active device.
+    #[tokio::test]
+    async fn raw_io_defaults_are_explicit_unsupported() {
+        let m = MockRingManager;
+        let uuid = uuid::Uuid::from_u128(0xE3B742D4_51C9_4F0E_9D26_7A48C1F0B9BD);
+        assert!(m.raw_write("x", uuid, vec![1]).await.is_err());
+        assert!(m.raw_read("x", uuid).await.is_err());
+        assert!(m.raw_subscribe("x", uuid).await.is_err());
+        assert!(m.raw_unsubscribe("x", uuid).await.is_err());
+        assert!(m.raw_notifications().is_none());
+        assert_eq!(m.active_device().await.unwrap(), None);
+    }
 }
+
+// NOTE: the former `ring_constants` module (a duplicate UUID table) was
+// removed in the 2026-07-02 dedup (user-approved). The single source of truth
+// for ring UUIDs is `gestura_core_ring::protocol::ring_uuids`.

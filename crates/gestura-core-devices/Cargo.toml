@@ -2,7 +2,7 @@
 name = "gestura-core-devices"
 version.workspace = true
 edition = "2024"
-license = "LicenseRef-Gestura-Prosperity-1.0"
+license = "BSD-3-Clause"
 
 [dependencies]
 serde = { workspace = true }
