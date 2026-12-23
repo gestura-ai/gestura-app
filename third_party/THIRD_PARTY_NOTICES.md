@@ -59,3 +59,11 @@ The Apache License 2.0 text is included at:
 ## Not imported
 
 - `anthropics/claude-plugins-official` was intentionally **not** vendored because the license was unclear at time of import.
+
+## FFmpeg (GNU LGPL 2.1 or later)
+
+The installers include FFmpeg 6.1.1, unmodified, as the separate program `gestura-ffmpeg`. The repository doesn't contain FFmpeg itself.
+
+- Notice and license text: [`crates/gestura-gui/licenses/ffmpeg`](../crates/gestura-gui/licenses/ffmpeg), installed with the app
+- Build: [`scripts/build-ffmpeg.sh`](../scripts/build-ffmpeg.sh)
+- Source: https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz, also attached to each release

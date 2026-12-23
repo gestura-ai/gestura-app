@@ -102,6 +102,7 @@ The workflow publishes these OS release packages and companion CLI archives:
   - `gestura-vX.Y.Z-linux-x86_64.deb`
   - `gestura-vX.Y.Z-linux-x86_64.rpm`
   - `gestura-cli-vX.Y.Z-linux-x86_64.tar.gz`
+  - `ffmpeg-6.1.1.tar.xz`, the source of the FFmpeg inside the installers
 - Windows
   - `Gestura-vX.Y.Z-windows-x86_64.msi`
   - `gestura-cli-vX.Y.Z-windows-x86_64.zip`

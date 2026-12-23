@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The installers bundle their own small FFmpeg** (about 2 MB), built from FFmpeg 6.1.1 without its GPL parts by `scripts/build-ffmpeg.sh`. Its LGPL text and notice are installed with the app, and its source ships beside the installers. It replaces the prebuilt downloads used before. Recordings are MPEG-4 instead of H.264. It is installed as `gestura-ffmpeg`, so the Linux packages no longer take over `/usr/bin/ffmpeg`.
 - **The license is now BSD 3-Clause**, in place of the Gestura Prosperity Software License 1.1. `LICENSE-FAQ.md` described the revenue share of the old license and is gone.
 - **Every merge into `dev` now builds installers** for macOS, Linux and Windows. They are kept as workflow artifacts labelled `vX.Y.Z-dev.<run number>`; public releases still come only from `v*` tags.
 - **Releases no longer start the `agent-evaluation` suite.** Set the repository variable `AGENT_EVAL_ON_RELEASE` to `true` to turn it back on.
@@ -18,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Screen recording**: Windows recordings could not be opened, because the recorder was killed before it wrote the file's index. A region was ignored on Windows and Linux. The macOS app never found its bundled FFmpeg.
 - **Installer builds**: `@tauri-apps/api` moves to 2.11 to match the `tauri` 2.11 crate. Tauri's bundler refuses to build when the two differ, so no installer could be built from `dev`.
 - **Local speech (`whisper.cpp`) is built for a baseline CPU** instead of the build machine's own (`.cargo/config.toml`). Building for the machine's CPU failed on `macos-15` runners and could produce installers that crash on older processors.
 - **Security audit**: updated the locked versions of rustls, rustls-webpki, quinn, cookie, url, serde_json, webpki-roots, tokio and others with 2026 advisories. `async-nats` is built without its `nkeys` feature (connections use a URL only), which removes `curve25519-dalek` 4.x (RUSTSEC-2026-0620). The `RUSTSEC-2026-0049` exception is no longer needed and is gone.
