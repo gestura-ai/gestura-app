@@ -263,6 +263,11 @@ jobs:
           [ -f "$app_path/Contents/Resources/licenses/ffmpeg/README.txt" ]
           [ -f "$app_path/Contents/Resources/licenses/ffmpeg/COPYING.LGPLv2.1" ]
 
+      - name: Record the screen with the bundled FFmpeg
+        run: |
+          GESTURA_FFMPEG_PATH="$PWD/crates/gestura-gui/binaries/gestura-ffmpeg-universal-apple-darwin" \
+            cargo test -p gestura-core-tools --lib -- --ignored bundled_ffmpeg_records_the_screen
+
       - name: Verify macOS signing and notarization
         if: needs.prepare.outputs.publish == 'true'
         run: |

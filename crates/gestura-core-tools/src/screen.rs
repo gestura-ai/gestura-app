@@ -351,7 +351,9 @@ impl ScreenTools {
         cmd.arg("-f").arg("avfoundation");
 
         // Input device (screen capture)
-        cmd.arg("-i").arg("1:none"); // Capture screen 1, no audio
+        // By name, because the screen's number depends on how many cameras
+        // the Mac has. No audio.
+        cmd.arg("-i").arg("Capture screen 0:none");
 
         // Add region filter if specified
         if let Some(r) = region {
@@ -360,6 +362,9 @@ impl ScreenTools {
         }
 
         cmd.args(ENCODER_ARGS);
+        // AVFoundation reports no usable frame rate for a screen. Without one,
+        // ffmpeg writes each frame thousands of times.
+        cmd.arg("-r").arg("30");
         cmd.arg("-y"); // Overwrite output file
         cmd.arg(output_path);
 
@@ -904,7 +909,8 @@ mod tests {
             let recording = tools.start_recording(&path, region, None).unwrap();
             std::thread::sleep(std::time::Duration::from_secs(4));
             let result = tools.stop_recording(&recording.recording_id).unwrap();
-            assert!(result.file_size_bytes > 0);
+            let size = result.file_size_bytes;
+            assert!(size > 0 && size < 10_000_000, "{size} bytes for 4 seconds");
             mp4_video_size(&std::fs::read(&path).unwrap())
         };
 
