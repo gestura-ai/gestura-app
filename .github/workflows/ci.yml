@@ -9,7 +9,9 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  NODE_VERSION: 'lts/*'
+  # Pinned like Rust: `lts/*` jumped to Node 26 and broke the unit tests on
+  # untouched code. Bump deliberately.
+  NODE_VERSION: '26'
   # Pinned Rust toolchain — the single source of truth for every job below.
   # CI previously floated on latest stable, so new clippy lints could fail
   # `-D warnings` on untouched code the day a new Rust shipped. Bump this
@@ -31,7 +33,7 @@ jobs:
           # Pin macOS to macos-15 (ARM/Sequoia) and Windows to windows-2022 for reproducibility.
           # Non-Linux runners exclude gestura-gui from Rust test targets because GUI compilation
           # is covered by the dedicated build matrix and release pipeline.
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             test_flags: --workspace
           - os: windows-2022
             test_flags: --workspace --exclude gestura-gui
@@ -42,7 +44,7 @@ jobs:
     - uses: actions/checkout@v4
 
     - name: Free disk space (Ubuntu)
-      if: matrix.os == 'ubuntu-latest'
+      if: matrix.os == 'ubuntu-24.04'
       run: |
         # The full-workspace test matrix needs more disk than the runner's
         # default free space; drop preinstalled toolchains we never use (~25GB)
@@ -59,7 +61,7 @@ jobs:
         targets: ${{ matrix.os == 'macos-15' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
     - name: Install system dependencies (Ubuntu)
-      if: matrix.os == 'ubuntu-latest'
+      if: matrix.os == 'ubuntu-24.04'
       run: |
         sudo apt-get update
         # Tauri requires GTK, GLib, and WebKit libraries for compilation
@@ -141,7 +143,7 @@ jobs:
 
     # Test linux-permissions feature on Linux only (xdg-desktop-portal, D-Bus)
     - name: Run tests (linux-permissions feature)
-      if: matrix.os == 'ubuntu-latest'
+      if: matrix.os == 'ubuntu-24.04'
       run: cargo test ${{ matrix.test_flags }} --no-default-features --features linux-permissions
 
     # Test windows-permissions feature on Windows only (WinRT APIs)
@@ -160,7 +162,7 @@ jobs:
     # Test with multiple features enabled (combined coverage)
     # Each platform includes its native permission feature for complete coverage
     - name: Run tests (combined features - Ubuntu)
-      if: matrix.os == 'ubuntu-latest'
+      if: matrix.os == 'ubuntu-24.04'
       run: cargo test ${{ matrix.test_flags }} --no-default-features --features "voice-local,nats,security,json-ld,linux-permissions"
 
     - name: Run tests (combined features - macOS)
@@ -175,7 +177,7 @@ jobs:
 
   frontend:
     name: Frontend Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
     - uses: actions/checkout@v4
@@ -213,7 +215,7 @@ jobs:
 
   security:
     name: Security Audit
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
     - uses: actions/checkout@v4
@@ -234,7 +236,7 @@ jobs:
     strategy:
       matrix:
         # Pin macOS to macos-15 (ARM/Sequoia) and Windows to windows-2022 for reproducibility
-        os: [ubuntu-latest, windows-2022, macos-15]
+        os: [ubuntu-24.04, windows-2022, macos-15]
 
     steps:
     - uses: actions/checkout@v4
@@ -247,7 +249,7 @@ jobs:
         targets: ${{ matrix.os == 'macos-15' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
     - name: Install system dependencies (Ubuntu)
-      if: matrix.os == 'ubuntu-latest'
+      if: matrix.os == 'ubuntu-24.04'
       run: |
         sudo apt-get update
         # Tauri requires GTK, GLib, and WebKit libraries for compilation
@@ -329,7 +331,7 @@ jobs:
         chmod +x crates/gestura-gui/binaries/gestura-x86_64-apple-darwin
 
     - name: Stage dummy sidecar for CI (Ubuntu)
-      if: matrix.os == 'ubuntu-latest'
+      if: matrix.os == 'ubuntu-24.04'
       run: |
         mkdir -p crates/gestura-gui/binaries
         echo '#!/bin/sh' > crates/gestura-gui/binaries/gestura-x86_64-unknown-linux-gnu
@@ -346,7 +348,7 @@ jobs:
     # Build GUI (not just check) to catch linking errors
     # All platforms have voice-local dependencies installed
     - name: Build GUI (Ubuntu with voice-local)
-      if: matrix.os == 'ubuntu-latest'
+      if: matrix.os == 'ubuntu-24.04'
       run: cargo build --release -p gestura-gui
 
     # - name: Build GUI (macOS with voice-local)
