@@ -192,13 +192,20 @@ def metadata_command(args: argparse.Namespace) -> int:
     event_name = os.environ.get("EVENT_NAME", "workflow_dispatch")
     input_publish = os.environ.get("INPUT_PUBLISH", "false").lower() == "true"
     ref_name = os.environ.get("REF_NAME", "")
-    if event_name == "push" and ref_name and ref_name != expected_tag:
+    ref_type = os.environ.get("REF_TYPE", "tag")
+    is_tag_push = event_name == "push" and ref_type == "tag"
+    # Dev builds keep the in-repo version but carry their own label, so their
+    # files can't be mistaken for the public release of the same version.
+    dev_build = not is_tag_push and not input_publish
+    tag = f"{expected_tag}-dev.{os.environ.get('RUN_NUMBER', '0')}" if dev_build else expected_tag
+    if is_tag_push and ref_name and ref_name != expected_tag:
         fail(f"Tag/version mismatch: workflow triggered for {ref_name}, but repository version resolves to {expected_tag}")
     values = {
-        "publish": str(event_name == "push" or input_publish).lower(),
+        "publish": str(is_tag_push or input_publish).lower(),
+        "dev_build": str(dev_build).lower(),
         "prerelease": "true" if "-" in version else "false",
         "release_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-        "tag": expected_tag,
+        "tag": tag,
         "version": version,
         "macos_features": ",".join(definition["platforms"]["macos"]["features"]),
         "linux_features": ",".join(definition["platforms"]["linux"]["features"]),

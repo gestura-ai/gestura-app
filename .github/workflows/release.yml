@@ -1,15 +1,21 @@
 name: Release
 
+# Two things run through this workflow:
+#   - push to `dev`  -> development build: installers for every platform, kept as
+#                       workflow artifacts. Never creates a GitHub release.
+#   - push of a `v*` tag -> public GitHub release.
 on:
   push:
+    branches:
+      - dev
     tags:
       - 'v*'
   workflow_dispatch:
     inputs:
       ref:
-        description: 'Git ref to build (branch, tag, or SHA). Defaults to main.'
+        description: 'Git ref to build (branch, tag, or SHA). Defaults to dev.'
         required: false
-        default: 'main'
+        default: 'dev'
         type: string
       publish:
         description: 'Create or update the GitHub release after a successful build.'
@@ -22,7 +28,8 @@ permissions:
 
 concurrency:
   group: release-${{ github.workflow }}-${{ github.ref_name || github.run_id }}
-  cancel-in-progress: false
+  # A newer dev build replaces the one still running; releases are never cancelled.
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -57,9 +64,25 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_PUBLISH: ${{ github.event.inputs.publish }}
           REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           python3 scripts/validate-release-definition.py metadata \
             --github-output "$GITHUB_OUTPUT"
+
+      # Uploads overwrite files of the same name, so publishing newer code under an
+      # already released version would silently replace the public downloads.
+      - name: Refuse to overwrite a published version with different code
+        if: steps.metadata.outputs.publish == 'true'
+        env:
+          TAG: ${{ steps.metadata.outputs.tag }}
+          RELEASE_SHA: ${{ steps.metadata.outputs.release_sha }}
+        run: |
+          tagged_sha="$(git rev-parse --verify --quiet "refs/tags/${TAG}^{commit}" || true)"
+          if [ -n "$tagged_sha" ] && [ "$tagged_sha" != "$RELEASE_SHA" ]; then
+            echo "${TAG} already exists at ${tagged_sha}; bump the version before publishing ${RELEASE_SHA}." >&2
+            exit 1
+          fi
 
       - name: Resolve signing availability
         id: signing
@@ -75,6 +98,7 @@ jobs:
           _ESIGNER_PASSWORD: ${{ secrets.ESIGNER_PASSWORD }}
           _ESIGNER_CREDENTIAL_ID: ${{ secrets.ESIGNER_CREDENTIAL_ID }}
           _ESIGNER_TOTP_SECRET: ${{ secrets.ESIGNER_TOTP_SECRET }}
+          _DEV_BUILD: ${{ steps.metadata.outputs.dev_build }}
           # Non-sensitive identifiers (repository variables) — checked for presence
           _APPLE_SIGNING_IDENTITY: ${{ vars.APPLE_SIGNING_IDENTITY }}
           _APPLE_INSTALLER_IDENTITY: ${{ vars.APPLE_INSTALLER_IDENTITY }}
@@ -105,6 +129,10 @@ jobs:
             "$_ESIGNER_TOTP_SECRET"; do
             [ -n "$v" ] || { windows_ok=false; break; }
           done
+          # eSigner signatures are metered, so dev builds leave Windows unsigned.
+          if [ "$_DEV_BUILD" = "true" ]; then
+            windows_ok=false
+          fi
           echo "has_windows_signing=${windows_ok}" >> "$GITHUB_OUTPUT"
 
       - name: Enforce release signing prerequisites
@@ -398,10 +426,10 @@ jobs:
     env:
       TAG: ${{ needs.prepare.outputs.tag }}
       PLATFORM_FEATURES: ${{ needs.prepare.outputs.windows_features }}
-      ESIGNER_USERNAME: ${{ secrets.ESIGNER_USERNAME }}
-      ESIGNER_PASSWORD: ${{ secrets.ESIGNER_PASSWORD }}
-      ESIGNER_CREDENTIAL_ID: ${{ secrets.ESIGNER_CREDENTIAL_ID }}
-      ESIGNER_TOTP_SECRET: ${{ secrets.ESIGNER_TOTP_SECRET }}
+      ESIGNER_USERNAME: ${{ needs.prepare.outputs.has_windows_signing == 'true' && secrets.ESIGNER_USERNAME || '' }}
+      ESIGNER_PASSWORD: ${{ needs.prepare.outputs.has_windows_signing == 'true' && secrets.ESIGNER_PASSWORD || '' }}
+      ESIGNER_CREDENTIAL_ID: ${{ needs.prepare.outputs.has_windows_signing == 'true' && secrets.ESIGNER_CREDENTIAL_ID || '' }}
+      ESIGNER_TOTP_SECRET: ${{ needs.prepare.outputs.has_windows_signing == 'true' && secrets.ESIGNER_TOTP_SECRET || '' }}
     steps:
       - name: Checkout release commit
         uses: actions/checkout@v4
@@ -607,7 +635,11 @@ jobs:
             gh release edit "$TAG" --draft=false
           fi
 
+      # Off by default. To have each release start the agent-evaluation suite again,
+      # set the repository variable AGENT_EVAL_ON_RELEASE to `true`. The suite can
+      # always be started by hand from the agent-evaluation repository.
       - name: Trigger agent-evaluation eval-pages
+        if: vars.AGENT_EVAL_ON_RELEASE == 'true'
         uses: peter-evans/repository-dispatch@v3
         with:
           token: ${{ secrets.AGENT_EVAL_DISPATCH_TOKEN }}
