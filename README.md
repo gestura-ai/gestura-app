@@ -410,20 +410,6 @@ pub use gestura_core::new_module::*;
 
 ## License
 
-Gestura is licensed under the **Gestura Prosperity Software License 1.1** (GPSL-1.1), a source-available license that balances open access with sustainable development.
-
-### Free Use (No Cost)
-- ✅ Personal, hobby, and educational use
-- ✅ Non-profit organizations
-- ✅ Small businesses (<$1M annual revenue)
-- ✅ Commercial evaluation (90 days)
-- ✅ Contributing improvements back to the project
-
-### Commercial Use (>$1M Revenue)
-- 3% of revenue attributable to Gestura, OR
-- 0.5% of total annual revenue (alternative calculation)
-- Enterprise flat-fee licenses available
-
-See [LICENSE](LICENSE) for full terms and [LICENSE-FAQ.md](LICENSE-FAQ.md) for detailed guidance.
+Gestura is licensed under the [BSD 3-Clause License](LICENSE). Third-party content keeps its own license, listed in [third_party](third_party/THIRD_PARTY_NOTICES.md).
 
 **Contact**: licensing@gestura.ai

@@ -720,7 +720,7 @@ package-macos-signed:
 		  $ gestura --help
 		
 		Support: https://gestura.app
-		License: Gestura Prosperity Software License 1.1 (GPSL-1.1)
+		License: BSD 3-Clause
 		EOF
 
 	cd - > /dev/null

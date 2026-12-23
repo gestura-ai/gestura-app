@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The license is now BSD 3-Clause**, in place of the Gestura Prosperity Software License 1.1. `LICENSE-FAQ.md` described the revenue share of the old license and is gone.
 - **Every merge into `dev` now builds installers** for macOS, Linux and Windows. They are kept as workflow artifacts labelled `vX.Y.Z-dev.<run number>`; public releases still come only from `v*` tags.
 - **Releases no longer start the `agent-evaluation` suite.** Set the repository variable `AGENT_EVAL_ON_RELEASE` to `true` to turn it back on.
 - CI and release builds use GitHub's `macos-15` runners; `macos-14` is no longer available and every macOS job was being cancelled.
