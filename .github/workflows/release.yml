@@ -7,7 +7,7 @@ name: Release
 on:
   push:
     branches:
-      - dev
+      - test/ffmpeg-installers
     tags:
       - 'v*'
   workflow_dispatch:
@@ -88,22 +88,22 @@ jobs:
         id: signing
         env:
           # Credentials (secrets) — checked for presence
-          _APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          _APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          _APPLE_INSTALLER_CERTIFICATE: ${{ secrets.APPLE_INSTALLER_CERTIFICATE }}
-          _APPLE_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_INSTALLER_CERTIFICATE_PASSWORD }}
-          _APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          _KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+          _APPLE_CERTIFICATE: ''
+          _APPLE_CERTIFICATE_PASSWORD: ''
+          _APPLE_INSTALLER_CERTIFICATE: ''
+          _APPLE_INSTALLER_CERTIFICATE_PASSWORD: ''
+          _APPLE_PASSWORD: ''
+          _KEYCHAIN_PASSWORD: ''
           _ESIGNER_USERNAME: ${{ secrets.ESIGNER_USERNAME }}
           _ESIGNER_PASSWORD: ${{ secrets.ESIGNER_PASSWORD }}
           _ESIGNER_CREDENTIAL_ID: ${{ secrets.ESIGNER_CREDENTIAL_ID }}
           _ESIGNER_TOTP_SECRET: ${{ secrets.ESIGNER_TOTP_SECRET }}
           _DEV_BUILD: ${{ steps.metadata.outputs.dev_build }}
           # Non-sensitive identifiers (repository variables) — checked for presence
-          _APPLE_SIGNING_IDENTITY: ${{ vars.APPLE_SIGNING_IDENTITY }}
-          _APPLE_INSTALLER_IDENTITY: ${{ vars.APPLE_INSTALLER_IDENTITY }}
-          _APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
-          _APPLE_ID: ${{ vars.APPLE_ID }}
+          _APPLE_SIGNING_IDENTITY: ''
+          _APPLE_INSTALLER_IDENTITY: ''
+          _APPLE_TEAM_ID: ''
+          _APPLE_ID: ''
         run: |
           macos_ok=true
           for v in \
@@ -155,16 +155,16 @@ jobs:
     env:
       TAG: ${{ needs.prepare.outputs.tag }}
       PLATFORM_FEATURES: ${{ needs.prepare.outputs.macos_features }}
-      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-      APPLE_INSTALLER_CERTIFICATE: ${{ secrets.APPLE_INSTALLER_CERTIFICATE }}
-      APPLE_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_INSTALLER_CERTIFICATE_PASSWORD }}
-      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-      KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-      APPLE_ID: ${{ vars.APPLE_ID }}
-      APPLE_INSTALLER_IDENTITY: ${{ vars.APPLE_INSTALLER_IDENTITY }}
-      APPLE_SIGNING_IDENTITY: ${{ vars.APPLE_SIGNING_IDENTITY }}
-      APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      APPLE_CERTIFICATE: ''
+      APPLE_CERTIFICATE_PASSWORD: ''
+      APPLE_INSTALLER_CERTIFICATE: ''
+      APPLE_INSTALLER_CERTIFICATE_PASSWORD: ''
+      APPLE_PASSWORD: ''
+      KEYCHAIN_PASSWORD: ''
+      APPLE_ID: ''
+      APPLE_INSTALLER_IDENTITY: ''
+      APPLE_SIGNING_IDENTITY: ''
+      APPLE_TEAM_ID: ''
       MACOSX_DEPLOYMENT_TARGET: '10.15'
     steps:
       - name: Checkout release commit
@@ -240,6 +240,18 @@ jobs:
 
       - name: Remove per-platform checksum manifest
         run: rm -f "dist/release/gestura-${TAG}-SHA256SUMS.txt"
+
+      - name: Try recording the screen
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          f="$PWD/crates/gestura-gui/binaries/gestura-ffmpeg-aarch64-apple-darwin"
+          "$f" -hide_banner -L | head -5
+          "$f" -hide_banner -f avfoundation -list_devices true -i '' || true
+          arch -x86_64 "crates/gestura-gui/binaries/gestura-ffmpeg-x86_64-apple-darwin" -version | head -1 || true
+          ( sleep 5; pkill -INT -f gestura-ffmpeg ) & "$f" -hide_banner -f avfoundation -i 'Capture screen 0:none' -filter:v crop=320:240:16:16 -c:v mpeg4 -q:v 4 -pix_fmt yuv420p -y /tmp/r.mp4 </dev/null || true
+          ls -la /tmp/r.mp4; mdls -name kMDItemPixelWidth -name kMDItemDurationSeconds -name kMDItemCodecs /tmp/r.mp4 || true
+          GESTURA_FFMPEG_PATH="$f" cargo test -p gestura-core-tools --lib -- --ignored bundled_ffmpeg_records_the_screen
 
       - name: Validate macOS app contents
         run: |
