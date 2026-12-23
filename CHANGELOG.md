@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Installer builds**: `@tauri-apps/api` moves to 2.11 to match the `tauri` 2.11 crate. Tauri's bundler refuses to build when the two differ, so no installer could be built from `dev`.
 - **Config hot-reload watcher** (`gestura-core-config`): the `notify` callback called `tokio::spawn` from notify's own thread, where no runtime exists — every filesystem event panicked, and on macOS (an `extern "C"` FSEvents callback) the panic aborted the whole process, which is what intermittently killed the macOS Test Suite job. The callback now hands events to a plain thread that uses blocking primitives only, the debounce is trailing-edge (the final write of a save burst is what gets read), and the reload parses YAML/JSON by extension like `AppConfig::load_from_path` instead of always JSON (the default `config.yaml` could never reload). Covered by a plain-thread handler test, a parse-error test, and a real write→`Updated` round trip.
 - **Ring SDK (`@gestura/ring-sdk` 0.3.1 / `gestura-protocol`)** — first end-to-end execution of the TypeScript/WASM build surfaced five defects the stubbed test suite could not see; all fixed and now covered by tests that drive the real compiled core (`sdk/typescript/src/wasm.real.test.ts`) and a new `sdk` CI job:
   - every haptic command crashed in WASM (`std::time::SystemTime::now()` traps on `wasm32-unknown-unknown`); host timestamps now come from `Date.now()` on wasm32.
