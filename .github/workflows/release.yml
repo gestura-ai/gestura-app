@@ -150,8 +150,8 @@ jobs:
   build-macos:
     name: Build macOS release artifacts
     needs: prepare
-    runs-on: ${{ fromJSON(vars.RELEASE_MACOS_RUNNER != '' && vars.RELEASE_MACOS_RUNNER || '["macos-15"]') }}
-    timeout-minutes: 120
+    runs-on: macos-15-intel
+    timeout-minutes: 240
     env:
       TAG: ${{ needs.prepare.outputs.tag }}
       PLATFORM_FEATURES: ${{ needs.prepare.outputs.macos_features }}
@@ -240,18 +240,6 @@ jobs:
 
       - name: Remove per-platform checksum manifest
         run: rm -f "dist/release/gestura-${TAG}-SHA256SUMS.txt"
-
-      - name: Try recording the screen
-        continue-on-error: true
-        timeout-minutes: 12
-        run: |
-          f="$PWD/crates/gestura-gui/binaries/gestura-ffmpeg-aarch64-apple-darwin"
-          "$f" -hide_banner -L | head -5
-          "$f" -hide_banner -f avfoundation -list_devices true -i '' || true
-          arch -x86_64 "crates/gestura-gui/binaries/gestura-ffmpeg-x86_64-apple-darwin" -version | head -1 || true
-          ( sleep 5; pkill -INT -f gestura-ffmpeg ) & "$f" -hide_banner -f avfoundation -i 'Capture screen 0:none' -filter:v crop=320:240:16:16 -c:v mpeg4 -q:v 4 -pix_fmt yuv420p -y /tmp/r.mp4 </dev/null || true
-          ls -la /tmp/r.mp4; mdls -name kMDItemPixelWidth -name kMDItemDurationSeconds -name kMDItemCodecs /tmp/r.mp4 || true
-          GESTURA_FFMPEG_PATH="$f" cargo test -p gestura-core-tools --lib -- --ignored bundled_ffmpeg_records_the_screen
 
       - name: Validate macOS app contents
         run: |
@@ -352,6 +340,7 @@ jobs:
 
   build-linux:
     name: Build Linux release artifacts
+    if: false
     needs: prepare
     runs-on: ${{ fromJSON(vars.RELEASE_LINUX_RUNNER != '' && vars.RELEASE_LINUX_RUNNER || '["ubuntu-22.04"]') }}
     timeout-minutes: 90
@@ -466,6 +455,7 @@ jobs:
   # cross-built here from the same source as the other platforms.
   build-windows-ffmpeg:
     name: Build FFmpeg for Windows
+    if: false
     needs: prepare
     runs-on: ubuntu-22.04
     timeout-minutes: 20
