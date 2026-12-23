@@ -15,15 +15,25 @@ use std::sync::{Arc, Mutex, OnceLock};
 // Bundled ffmpeg resolver
 // ============================================================================
 
+/// Encoder settings for recordings. `mpeg4` is built into every FFmpeg, so the
+/// bundled copy needs none of FFmpeg's GPL parts (libx264 is one).
+const ENCODER_ARGS: [&str; 6] = ["-c:v", "mpeg4", "-q:v", "4", "-pix_fmt", "yuv420p"];
+
+/// File name of the bundled FFmpeg. Installers place it next to the app. It has
+/// its own name so that the Linux packages don't take over `/usr/bin/ffmpeg`.
+const BUNDLED_FFMPEG: &str = if cfg!(windows) {
+    "gestura-ffmpeg.exe"
+} else {
+    "gestura-ffmpeg"
+};
+
 /// Resolve the path to the ffmpeg binary to use for screen recording.
 ///
 /// Resolution order (first match wins):
 /// 1. `GESTURA_FFMPEG_PATH` environment variable — allows the host app or tests
 ///    to point at a specific binary.
-/// 2. Bundled sidecar placed next to the running executable by the Tauri
-///    installer (named `ffmpeg-<target-triple>[.exe]`).
-/// 3. `ffmpeg` on the system `PATH` (original behaviour — requires the user to
-///    have ffmpeg installed).
+/// 2. The bundled copy next to the running executable.
+/// 3. `ffmpeg` on the system `PATH` (requires the user to have ffmpeg installed).
 fn ffmpeg_binary() -> OsString {
     // 1. Explicit override via env var.
     if let Ok(path) = std::env::var("GESTURA_FFMPEG_PATH")
@@ -32,16 +42,14 @@ fn ffmpeg_binary() -> OsString {
         return path.into();
     }
 
-    // 2. Bundled sidecar next to the running executable.
+    // 2. Bundled copy next to the running executable.
     if let Ok(exe) = std::env::current_exe()
         && let Some(dir) = exe.parent()
     {
-        for name in bundled_ffmpeg_names() {
-            let candidate = dir.join(name);
-            if candidate.is_file() {
-                tracing::debug!("Using bundled ffmpeg sidecar: {:?}", candidate);
-                return candidate.into_os_string();
-            }
+        let candidate = dir.join(BUNDLED_FFMPEG);
+        if candidate.is_file() {
+            tracing::debug!("Using bundled ffmpeg: {:?}", candidate);
+            return candidate.into_os_string();
         }
     }
 
@@ -51,44 +59,6 @@ fn ffmpeg_binary() -> OsString {
          Install ffmpeg or set GESTURA_FFMPEG_PATH to enable screen recording."
     );
     OsString::from("ffmpeg")
-}
-
-/// Platform-specific candidate sidecar filenames (Tauri externalBin naming).
-///
-/// Tauri appends the target triple to the base name supplied in
-/// `bundle.externalBin`, so the staged binary must be named
-/// `ffmpeg-<triple>[.exe]`.  We probe the most-common triples for each
-/// platform so that both architecture-specific and universal builds work.
-fn bundled_ffmpeg_names() -> &'static [&'static str] {
-    #[cfg(target_os = "macos")]
-    {
-        &[
-            "ffmpeg-universal-apple-darwin",
-            "ffmpeg-aarch64-apple-darwin",
-            "ffmpeg-x86_64-apple-darwin",
-        ]
-    }
-    #[cfg(target_os = "linux")]
-    {
-        &[
-            "ffmpeg-x86_64-unknown-linux-gnu",
-            "ffmpeg-aarch64-unknown-linux-gnu",
-            "ffmpeg-x86_64-unknown-linux-musl",
-        ]
-    }
-    #[cfg(target_os = "windows")]
-    {
-        &[
-            "ffmpeg-x86_64-pc-windows-msvc.exe",
-            "ffmpeg-i686-pc-windows-msvc.exe",
-            "ffmpeg-x86_64-pc-windows-gnu.exe",
-            "ffmpeg.exe",
-        ]
-    }
-    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
-    {
-        &[]
-    }
 }
 
 #[cfg(unix)]
@@ -381,7 +351,9 @@ impl ScreenTools {
         cmd.arg("-f").arg("avfoundation");
 
         // Input device (screen capture)
-        cmd.arg("-i").arg("1:none"); // Capture screen 1, no audio
+        // By name, because the screen's number depends on how many cameras
+        // the Mac has. No audio.
+        cmd.arg("-i").arg("Capture screen 0:none");
 
         // Add region filter if specified
         if let Some(r) = region {
@@ -389,9 +361,10 @@ impl ScreenTools {
             cmd.arg(format!("crop={}:{}:{}:{}", r.width, r.height, r.x, r.y));
         }
 
-        // Output settings
-        cmd.arg("-c:v").arg("libx264");
-        cmd.arg("-preset").arg("ultrafast");
+        cmd.args(ENCODER_ARGS);
+        // AVFoundation reports no usable frame rate for a screen. Without one,
+        // ffmpeg writes each frame thousands of times.
+        cmd.arg("-r").arg("30");
         cmd.arg("-y"); // Overwrite output file
         cmd.arg(output_path);
 
@@ -610,14 +583,11 @@ impl ScreenTools {
             c.arg("-i").arg(":0.0");
 
             if let Some(r) = region {
-                c.arg("-video_size");
-                c.arg(format!("{}x{}", r.width, r.height));
-                c.arg("-grab_x").arg(r.x.to_string());
-                c.arg("-grab_y").arg(r.y.to_string());
+                c.arg("-filter:v");
+                c.arg(format!("crop={}:{}:{}:{}", r.width, r.height, r.x, r.y));
             }
 
-            c.arg("-c:v").arg("libx264");
-            c.arg("-preset").arg("ultrafast");
+            c.args(ENCODER_ARGS);
             c.arg("-y");
             c.arg(output_path);
             c
@@ -780,17 +750,22 @@ impl ScreenTools {
     fn start_recording_windows(
         &self,
         output_path: &Path,
-        _region: Option<CaptureRegion>,
+        region: Option<CaptureRegion>,
         _display: Option<u32>,
     ) -> Result<RecordingStartResult> {
         // Use bundled/system ffmpeg for Windows screen recording
         let mut cmd = Command::new(ffmpeg_binary());
         cmd.arg("-f").arg("gdigrab");
         cmd.arg("-i").arg("desktop");
-        cmd.arg("-c:v").arg("libx264");
-        cmd.arg("-preset").arg("ultrafast");
+        if let Some(r) = region {
+            cmd.arg("-filter:v");
+            cmd.arg(format!("crop={}:{}:{}:{}", r.width, r.height, r.x, r.y));
+        }
+        cmd.args(ENCODER_ARGS);
         cmd.arg("-y");
         cmd.arg(output_path);
+        // Stopping writes "q" here, so ffmpeg can finish the file.
+        cmd.stdin(std::process::Stdio::piped());
 
         let child = cmd.spawn().map_err(|e| {
             AppError::Io(std::io::Error::other(format!(
@@ -836,9 +811,21 @@ impl ScreenTools {
             )));
         };
 
-        // Kill the process (Windows doesn't have SIGINT)
-        handle.child.kill()?;
-        let _ = handle.child.wait()?;
+        // Windows has no SIGINT. Ask ffmpeg to quit, because an MP4 whose
+        // writer is killed has no index and no player opens it.
+        if let Some(mut stdin) = handle.child.stdin.take() {
+            use std::io::Write;
+            let _ = stdin.write_all(b"q");
+        }
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while handle.child.try_wait()?.is_none() {
+            if std::time::Instant::now() > deadline {
+                handle.child.kill()?;
+                let _ = handle.child.wait()?;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
 
         let duration_ms = (chrono::Utc::now() - handle.started_at).num_milliseconds();
         let duration_secs = (duration_ms.max(0) as f64) / 1000.0;
@@ -907,5 +894,50 @@ mod tests {
         assert!(json.contains("1920"));
         assert!(json.contains("1080"));
         assert!(json.contains("png"));
+    }
+
+    /// Records the real screen and checks that the file can be opened: a full
+    /// one, then a region. It needs a screen, and the FFmpeg to test in
+    /// `GESTURA_FFMPEG_PATH`, so the release workflow runs it on its own.
+    #[test]
+    #[ignore = "needs a screen and GESTURA_FFMPEG_PATH"]
+    fn bundled_ffmpeg_records_the_screen() {
+        let dir = tempfile::tempdir().unwrap();
+        let tools = ScreenTools::new();
+        let record = |name: &str, region: Option<CaptureRegion>| {
+            let path = dir.path().join(name);
+            let recording = tools.start_recording(&path, region, None).unwrap();
+            std::thread::sleep(std::time::Duration::from_secs(4));
+            let result = tools.stop_recording(&recording.recording_id).unwrap();
+            let size = result.file_size_bytes;
+            assert!(size > 0 && size < 10_000_000, "{size} bytes for 4 seconds");
+            mp4_video_size(&std::fs::read(&path).unwrap())
+        };
+
+        let (width, height) = record("full.mp4", None);
+        assert!(width > 320 && height > 240, "{width}x{height}");
+
+        let region = CaptureRegion {
+            x: 16,
+            y: 16,
+            width: 320,
+            height: 240,
+        };
+        assert_eq!(record("region.mp4", Some(region)), (320, 240));
+    }
+
+    /// Reads the frame size from an MP4's index, which is only written when the
+    /// recording is finished properly. Without it, no player opens the file.
+    fn mp4_video_size(file: &[u8]) -> (u16, u16) {
+        let find = |name: &[u8]| {
+            file.windows(4)
+                .rposition(|w| w == name)
+                .unwrap_or_else(|| panic!("no {} in the file", String::from_utf8_lossy(name)))
+        };
+        let index = find(b"moov");
+        let format = find(b"mp4v");
+        assert!(format > index);
+        let number = |at: usize| u16::from_be_bytes([file[at], file[at + 1]]);
+        (number(format + 28), number(format + 30))
     }
 }

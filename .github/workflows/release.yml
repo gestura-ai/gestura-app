@@ -195,7 +195,7 @@ jobs:
           cache-dependency-path: crates/gestura-gui/frontend/package-lock.json
 
       - name: Install macOS build dependencies
-        run: brew install cmake pkg-config
+        run: brew install cmake nasm pkg-config
 
       - name: Import Apple signing certificates
         if: needs.prepare.outputs.has_macos_signing == 'true'
@@ -240,6 +240,21 @@ jobs:
 
       - name: Remove per-platform checksum manifest
         run: rm -f "dist/release/gestura-${TAG}-SHA256SUMS.txt"
+
+      - name: Validate macOS app contents
+        run: |
+          set -euo pipefail
+          app_path="target/universal-apple-darwin/release/bundle/macos/Gestura.app"
+          [ -d "$app_path" ] || app_path="crates/gestura-gui/${app_path}"
+          lipo "$app_path/Contents/MacOS/gestura-ffmpeg" -verify_arch arm64 x86_64
+          "$app_path/Contents/MacOS/gestura-ffmpeg" -version
+          [ -f "$app_path/Contents/Resources/licenses/ffmpeg/README.txt" ]
+          [ -f "$app_path/Contents/Resources/licenses/ffmpeg/COPYING.LGPLv2.1" ]
+
+      - name: Record the screen with the bundled FFmpeg
+        run: |
+          GESTURA_FFMPEG_PATH="$PWD/crates/gestura-gui/binaries/gestura-ffmpeg-universal-apple-darwin" \
+            cargo test -p gestura-core-tools --lib -- --ignored bundled_ffmpeg_records_the_screen
 
       - name: Verify macOS signing and notarization
         if: needs.prepare.outputs.publish == 'true'
@@ -371,8 +386,14 @@ jobs:
             libdbus-1-dev \
             libgtk-3-dev \
             librsvg2-dev \
+            libxcb-shape0-dev \
+            libxcb-shm0-dev \
+            libxcb-xfixes0-dev \
+            libxcb1-dev \
+            nasm \
             pkg-config \
-            rpm
+            rpm \
+            xvfb
           sudo apt-get install -y libwebkit2gtk-4.1-dev 2>/dev/null || sudo apt-get install -y libwebkit2gtk-4.0-dev
 
       - name: Build Linux release assets
@@ -400,6 +421,17 @@ jobs:
           rpm -qlp "$rpm_path" | grep -E '^/usr/bin/gestura$'
           tar -tzf "$cli_archive" | grep -Fx 'gestura'
 
+          for file in bin/gestura-ffmpeg licenses/ffmpeg/README.txt licenses/ffmpeg/COPYING.LGPLv2.1; do
+            dpkg-deb -c "$deb_path" | grep -E "usr/.*${file}\$"
+            rpm -qlp "$rpm_path" | grep -E "^/usr/.*${file}\$"
+          done
+
+      - name: Record the screen with the bundled FFmpeg
+        run: |
+          Xvfb :0 -screen 0 1280x720x24 &
+          GESTURA_FFMPEG_PATH="$PWD/crates/gestura-gui/binaries/gestura-ffmpeg-x86_64-unknown-linux-gnu" \
+            cargo test -p gestura-core-tools --lib -- --ignored bundled_ffmpeg_records_the_screen
+
       - name: Validate Linux package dependency metadata
         run: |
           set -euo pipefail
@@ -418,9 +450,35 @@ jobs:
           path: dist/release/*
           if-no-files-found: error
 
+  # FFmpeg's build doesn't run on the Windows runner's shell, so it is
+  # cross-built here from the same source as the other platforms.
+  build-windows-ffmpeg:
+    name: Build FFmpeg for Windows
+    needs: prepare
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.release_sha }}
+
+      - name: Build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64 nasm
+          scripts/build-ffmpeg.sh x86_64-pc-windows-msvc \
+            dist/gestura-ffmpeg-x86_64-pc-windows-msvc.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-ffmpeg
+          path: dist/gestura-ffmpeg-x86_64-pc-windows-msvc.exe
+          if-no-files-found: error
+
   build-windows:
     name: Build Windows release artifacts
-    needs: prepare
+    needs: [prepare, build-windows-ffmpeg]
     runs-on: ${{ fromJSON(vars.RELEASE_WINDOWS_RUNNER != '' && vars.RELEASE_WINDOWS_RUNNER || '["windows-2022"]') }}
     timeout-minutes: 120
     env:
@@ -485,6 +543,12 @@ jobs:
         run: |
           choco install jsign -y
 
+      - name: Stage FFmpeg
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-ffmpeg
+          path: crates/gestura-gui/binaries
+
       - name: Build Windows release assets
         shell: bash
         run: |
@@ -540,6 +604,24 @@ jobs:
           finally {
             $archive.Dispose()
           }
+
+      - name: Validate Windows installer contents
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem -Path dist/release -Filter *.msi -ErrorAction Stop | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'msi'
+          Start-Process msiexec -Wait -ArgumentList '/a', "`"$($msi.FullName)`"", '/qn', "TARGETDIR=`"$out`""
+          $files = Get-ChildItem -Path $out -Recurse -File | ForEach-Object { $_.FullName }
+          $files | Write-Host
+          foreach ($file in 'gestura-ffmpeg.exe', 'licenses\ffmpeg\README.txt', 'licenses\ffmpeg\COPYING.LGPLv2.1', 'licenses\ffmpeg\MINGW-W64.txt') {
+            if (-not ($files | Where-Object { $_.EndsWith("\$file") })) { throw "The installer is missing $file" }
+          }
+
+      - name: Record the screen with the bundled FFmpeg
+        shell: bash
+        run: |
+          GESTURA_FFMPEG_PATH="$(cygpath -w "$PWD/crates/gestura-gui/binaries/gestura-ffmpeg-x86_64-pc-windows-msvc.exe")" \
+            cargo test -p gestura-core-tools --lib -- --ignored bundled_ffmpeg_records_the_screen
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4

@@ -37,7 +37,7 @@
     "copyright": "Copyright © 2025 Gestura AI LLC. All rights reserved.",
     "externalBin": [
       "binaries/gestura",
-      "binaries/ffmpeg"
+      "binaries/gestura-ffmpeg"
     ],
     "icon": [
       "icons/32x32.png",
@@ -72,7 +72,8 @@
       }
     },
     "resources": [
-      "icons/tray/**/*"
+      "icons/tray/**/*",
+      "licenses/**/*"
     ],
     "shortDescription": "Advanced voice and gesture control desktop application",
     "windows": {
@@ -89,6 +90,10 @@
           "libgtk-3-0",
           "librsvg2-2",
           "libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37",
+          "libxcb-shape0",
+          "libxcb-shm0",
+          "libxcb-xfixes0",
+          "libxcb1",
           "libxdo3"
         ]
       },
@@ -99,6 +104,7 @@
           "gtk3",
           "libappindicator-gtk3",
           "librsvg2",
+          "libxcb",
           "libxdo",
           "webkit2gtk4.1"
         ]

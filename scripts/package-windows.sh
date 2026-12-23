@@ -188,73 +188,13 @@ sign_cli() {
   log_info "Signed ${cli_src}"
 }
 
-# extract_zip unpacks a zip file. GitHub's Windows runners no longer ship
-# `unzip`, so fall back to PowerShell, which check_prerequisites guarantees.
-extract_zip() {
-  local zip_path="$1"
-  local dest_dir="$2"
+# check_ffmpeg makes sure the bundled ffmpeg is staged as the Tauri externalBin
+# sidecar (binaries/gestura-ffmpeg-<triple>.exe). It is cross-built on Linux
+# (WSL works), because FFmpeg's build doesn't run under Git Bash.
+check_ffmpeg() {
+  local dst="${GUI_DIR}/binaries/gestura-ffmpeg-${TARGET_TRIPLE}.exe"
 
-  if command -v unzip >/dev/null 2>&1; then
-    unzip -q "$zip_path" -d "$dest_dir"
-    return 0
-  fi
-
-  local ps="pwsh"
-  command -v pwsh >/dev/null 2>&1 || ps="powershell.exe"
-  mkdir -p "$dest_dir"
-  ZIP_PATH="$(cygpath -w "$zip_path")" DEST_DIR="$(cygpath -w "$dest_dir")" \
-    "$ps" -NoProfile -Command "\$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath \$env:ZIP_PATH -DestinationPath \$env:DEST_DIR -Force"
-}
-
-# stage_ffmpeg downloads a static Windows ffmpeg build (BtbN/FFmpeg-Builds) and
-# stages it as the Tauri externalBin sidecar (binaries/ffmpeg-<triple>.exe).
-#
-# Set GESTURA_FFMPEG_SKIP_DOWNLOAD=1 to skip when a pre-staged binary exists.
-stage_ffmpeg() {
-  local dst_dir="${GUI_DIR}/binaries"
-  local dst="${dst_dir}/ffmpeg-${TARGET_TRIPLE}.exe"
-
-  if [ "${GESTURA_FFMPEG_SKIP_DOWNLOAD:-0}" = "1" ] && [ -f "$dst" ]; then
-    log_info "Skipping ffmpeg download — pre-staged binary found at ${dst}"
-    return 0
-  fi
-
-  require_cmd curl
-
-  mkdir -p "$dst_dir"
-
-  # BtbN provides GPL static Windows builds at a stable "latest" URL.
-  # Filename format (as of 2025): ffmpeg-master-latest-<arch>-gpl.zip
-  # Previously was ffmpeg-latest-<arch>-static.zip (no longer exists).
-  local FFMPEG_TAG="${GESTURA_FFMPEG_VERSION:-latest}"
-  # Map Rust triples to BtbN arch labels.
-  local btbn_arch
-  case "$TARGET_TRIPLE" in
-    x86_64-*)  btbn_arch="win64" ;;
-    i686-*)    btbn_arch="win32" ;;
-    aarch64-*) btbn_arch="arm64" ;;
-    *) die "No BtbN ffmpeg build known for triple: ${TARGET_TRIPLE}" ;;
-  esac
-
-  local url="https://github.com/BtbN/FFmpeg-Builds/releases/download/${FFMPEG_TAG}/ffmpeg-master-${FFMPEG_TAG}-${btbn_arch}-gpl.zip"
-
-  log_info "Downloading static ffmpeg (${btbn_arch}) from BtbN/FFmpeg-Builds …"
-
-  local tmp
-  tmp="$(mktemp -d)"
-  trap 'if [ -n "${tmp:-}" ]; then rm -rf -- "$tmp"; fi' RETURN
-
-  curl -fsSL "$url" -L -o "${tmp}/ffmpeg.zip" --retry 3
-  extract_zip "${tmp}/ffmpeg.zip" "${tmp}/extracted"
-
-  # The zip contains a top-level directory; ffmpeg.exe is in its bin/ sub-dir.
-  local ffmpeg_bin
-  ffmpeg_bin="$(find "${tmp}/extracted" -name 'ffmpeg.exe' | head -1)"
-  [ -n "$ffmpeg_bin" ] || die "ffmpeg.exe not found after extraction"
-
-  cp "$ffmpeg_bin" "$dst"
-
-  log_info "Staged bundled ffmpeg sidecar: ${dst}"
+  [ -f "$dst" ] || die "Missing ${dst}. On Linux, run: scripts/build-ffmpeg.sh ${TARGET_TRIPLE} ${dst}"
 }
 
 # build_gui runs the Tauri bundler.
@@ -350,10 +290,10 @@ main() {
   trap restore_tauri_windows_signing EXIT
 
   check_prerequisites
+  check_ffmpeg
   build_frontend
   stage_cli
   sign_cli
-  stage_ffmpeg
   patch_tauri_windows_signing
   build_gui
   sync_signed_cli

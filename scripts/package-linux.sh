@@ -71,6 +71,7 @@ log_info "Starting Linux packaging for ${APP_DISPLAY_NAME} (${TAG})"
 # check_prerequisites verifies required tools are installed.
 check_prerequisites() {
   require_cmd cargo
+  require_cmd nasm
   require_cmd npm
   require_cmd tar
 
@@ -128,52 +129,19 @@ stage_cli() {
   log_info "Staged CLI for bundling: ${dst}"
 }
 
-# stage_ffmpeg downloads a static Linux ffmpeg build from johnvansickle.com and
-# stages it as the Tauri externalBin sidecar (binaries/ffmpeg-<triple>).
+# stage_ffmpeg builds the bundled ffmpeg from source and stages it as a Tauri
+# externalBin sidecar (binaries/gestura-ffmpeg-<triple>).
 #
-# Set GESTURA_FFMPEG_SKIP_DOWNLOAD=1 to skip when a pre-staged binary exists.
+# Set GESTURA_FFMPEG_SKIP_BUILD=1 to keep a binary that is already staged.
 stage_ffmpeg() {
-  local dst_dir="${GUI_DIR}/binaries"
-  local dst="${dst_dir}/ffmpeg-${TARGET_TRIPLE}"
+  local dst="${GUI_DIR}/binaries/gestura-ffmpeg-${TARGET_TRIPLE}"
 
-  if [ "${GESTURA_FFMPEG_SKIP_DOWNLOAD:-0}" = "1" ] && [ -f "$dst" ]; then
-    log_info "Skipping ffmpeg download — pre-staged binary found at ${dst}"
+  if [ "${GESTURA_FFMPEG_SKIP_BUILD:-0}" = "1" ] && [ -f "$dst" ]; then
+    log_info "Keeping the staged ffmpeg: ${dst}"
     return 0
   fi
 
-  require_cmd curl
-  require_cmd tar
-  require_cmd xz
-
-  mkdir -p "$dst_dir"
-
-  # Map Rust triples to johnvansickle.com arch labels.
-  local jv_arch
-  case "$TARGET_TRIPLE" in
-    x86_64-*)  jv_arch="amd64" ;;
-    aarch64-*) jv_arch="arm64" ;;
-    armv7-*)   jv_arch="armhf" ;;
-    *) die "No johnvansickle ffmpeg build known for triple: ${TARGET_TRIPLE}" ;;
-  esac
-
-  local FFMPEG_RELEASE="${GESTURA_FFMPEG_VERSION:-release}"
-  local url="https://johnvansickle.com/ffmpeg/releases/ffmpeg-${FFMPEG_RELEASE}-${jv_arch}-static.tar.xz"
-
-  log_info "Downloading static ffmpeg (${jv_arch}) from johnvansickle.com …"
-
-  local tmp
-  tmp="$(mktemp -d)"
-  trap 'if [ -n "${tmp:-}" ]; then rm -rf -- "$tmp"; fi' RETURN
-
-  curl -fsSL "$url" -o "${tmp}/ffmpeg.tar.xz" --retry 3
-  tar -xJf "${tmp}/ffmpeg.tar.xz" -C "$tmp" --wildcards "*/ffmpeg" --strip-components=1
-
-  [ -f "${tmp}/ffmpeg" ] || die "ffmpeg binary not found after extraction"
-
-  cp "${tmp}/ffmpeg" "$dst"
-  chmod +x "$dst"
-
-  log_info "Staged bundled ffmpeg sidecar: ${dst}"
+  "${SCRIPT_DIR}/build-ffmpeg.sh" "$TARGET_TRIPLE" "$dst"
 }
 
 # build_gui runs the Tauri bundler.
@@ -238,6 +206,8 @@ collect_artifacts() {
 
   tar -C "$(dirname "$cli_src")" -czf "$cli_archive" "$(basename "$cli_src")"
   log_info "Wrote ${cli_archive}"
+
+  "${SCRIPT_DIR}/build-ffmpeg.sh" --source "$out_dir"
 
   write_sha256sums "$out_dir" "${APP_NAME}-${TAG}-SHA256SUMS.txt"
   if [ -f "${out_dir}/${APP_NAME}-${TAG}-SHA256SUMS.txt" ]; then

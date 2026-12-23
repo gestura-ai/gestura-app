@@ -33,7 +33,7 @@ fn main() {
 /// - **Debug / test builds**: strip *all* `externalBin` entries so the build
 ///   never requires packaged sidecars.
 /// - **Release builds**: keep the gestura CLI sidecar but silently drop the
-///   ffmpeg entry when `binaries/ffmpeg-<TARGET>` does not exist.  The runtime
+///   ffmpeg entry when `binaries/gestura-ffmpeg-<TARGET>` does not exist.  The runtime
 ///   resolver in `screen.rs` falls back to system ffmpeg automatically.
 ///
 /// `TAURI_CONFIG` is parsed as **inline JSON** by Tauri (it is not a file path).
@@ -82,7 +82,7 @@ fn maybe_exclude_missing_ffmpeg_release() {
     } else {
         ""
     };
-    let ffmpeg_path = format!("binaries/ffmpeg-{target}{ext}");
+    let ffmpeg_path = format!("binaries/gestura-ffmpeg-{target}{ext}");
 
     if std::path::Path::new(&ffmpeg_path).exists() {
         // Binary is staged — use tauri.conf.json as-is.
