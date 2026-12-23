@@ -188,6 +188,24 @@ sign_cli() {
   log_info "Signed ${cli_src}"
 }
 
+# extract_zip unpacks a zip file. GitHub's Windows runners no longer ship
+# `unzip`, so fall back to PowerShell, which check_prerequisites guarantees.
+extract_zip() {
+  local zip_path="$1"
+  local dest_dir="$2"
+
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -q "$zip_path" -d "$dest_dir"
+    return 0
+  fi
+
+  local ps="pwsh"
+  command -v pwsh >/dev/null 2>&1 || ps="powershell.exe"
+  mkdir -p "$dest_dir"
+  ZIP_PATH="$(cygpath -w "$zip_path")" DEST_DIR="$(cygpath -w "$dest_dir")" \
+    "$ps" -NoProfile -Command "\$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath \$env:ZIP_PATH -DestinationPath \$env:DEST_DIR -Force"
+}
+
 # stage_ffmpeg downloads a static Windows ffmpeg build (BtbN/FFmpeg-Builds) and
 # stages it as the Tauri externalBin sidecar (binaries/ffmpeg-<triple>.exe).
 #
@@ -202,7 +220,6 @@ stage_ffmpeg() {
   fi
 
   require_cmd curl
-  require_cmd unzip
 
   mkdir -p "$dst_dir"
 
@@ -228,7 +245,7 @@ stage_ffmpeg() {
   trap 'if [ -n "${tmp:-}" ]; then rm -rf -- "$tmp"; fi' RETURN
 
   curl -fsSL "$url" -L -o "${tmp}/ffmpeg.zip" --retry 3
-  unzip -q "${tmp}/ffmpeg.zip" -d "${tmp}/extracted"
+  extract_zip "${tmp}/ffmpeg.zip" "${tmp}/extracted"
 
   # The zip contains a top-level directory; ffmpeg.exe is in its bin/ sub-dir.
   local ffmpeg_bin

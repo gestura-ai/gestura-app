@@ -13,6 +13,15 @@ The canonical release contract is stored in `release/release-definition.json`. I
 
 ## Triggers
 
+### Development build (`dev`)
+
+- `push` to `dev` (every merged pull request)
+- Builds the installers for all platforms and keeps them as artifacts on the workflow run
+- Never creates or changes a GitHub release, so downloads on gestura.app are unaffected
+- Files are labelled `vX.Y.Z-dev.<run number>`
+- macOS builds are signed and notarized; Windows builds are unsigned, because eSigner signatures are metered
+- A newer push to `dev` cancels a development build that is still running
+
 ### Automatic publish
 
 - `push` to a tag matching `v*`
@@ -25,7 +34,7 @@ The canonical release contract is stored in `release/release-definition.json`. I
   - `ref`: branch, tag, or SHA to build
   - `publish`: whether to create/update the GitHub release after the build
 
-Manual dispatch is useful for dry runs on a release candidate commit before pushing the final tag.
+`ref` defaults to `dev`. With `publish=false`, manual dispatch makes the same kind of development build as a push to `dev`; use it for dry runs on a release candidate commit before pushing the final tag.
 
 ## Version and tag rules
 
@@ -40,6 +49,7 @@ The workflow fails immediately if:
 - any version differs
 - the version is not valid semver
 - a tag-triggered run is not for `v<version>`
+- `publish=true` is used on a commit other than the one already tagged `v<version>` (bump the version first)
 
 ## Release definition and feature matrix
 
@@ -151,7 +161,7 @@ Each variable must be valid JSON for `runs-on`.
 
 Examples:
 
-- GitHub-hosted default: `["macos-14"]`
+- GitHub-hosted default: `["macos-15"]`
 - macOS self-hosted: `["self-hosted", "macOS", "arm64", "gestura-release"]`
 - Windows self-hosted: `["self-hosted", "Windows", "x64", "gestura-release"]`
 
@@ -171,8 +181,15 @@ Examples:
 ## Manual dry-run example
 
 ```bash
-gh workflow run release.yml -f ref=main -f publish=false
+gh workflow run release.yml -f ref=dev -f publish=false
 ```
+
+## Agent evaluation
+
+Publishing a release can start the `agent-evaluation` suite, which calls paid model APIs. This is off by default.
+
+- Turn it on: set the repository variable `AGENT_EVAL_ON_RELEASE` to `true`
+- Run it by hand: start the **Eval Pages** workflow in the `agent-evaluation` repository
 
 ## Notes
 

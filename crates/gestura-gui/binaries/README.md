@@ -19,8 +19,7 @@ Both are declared in `crates/gestura-gui/tauri.conf.json`:
 ]
 ```
 
-On Linux, the DEB/RPM packages additionally install the CLI onto PATH by
-mapping the staged file into `usr/bin/gestura`.
+On Linux, the DEB/RPM packages install them in `/usr/bin`, so the CLI is on PATH.
 
 ## Naming convention (required by Tauri)
 

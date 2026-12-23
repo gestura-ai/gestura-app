@@ -397,7 +397,7 @@ pub use gestura_core::new_module::*;
 ```
 
 ### Pull Request Process
-1. Create feature branch from `main`
+1. Create feature branch from `dev` and open the pull request into `dev`
 2. Implement in the appropriate domain crate first
 3. Add tests alongside implementation
 4. Run all quality gates
