@@ -28,14 +28,14 @@ jobs:
     strategy:
       matrix:
         include:
-          # Pin macOS to macos-14 (ARM/Sonoma) and Windows to windows-2022 for reproducibility.
+          # Pin macOS to macos-15 (ARM/Sequoia) and Windows to windows-2022 for reproducibility.
           # Non-Linux runners exclude gestura-gui from Rust test targets because GUI compilation
           # is covered by the dedicated build matrix and release pipeline.
           - os: ubuntu-latest
             test_flags: --workspace
           - os: windows-2022
             test_flags: --workspace --exclude gestura-gui
-          - os: macos-14
+          - os: macos-15
             test_flags: --workspace --exclude gestura-gui
 
     steps:
@@ -56,7 +56,7 @@ jobs:
         toolchain: ${{ env.RUST_VERSION }}
         components: rustfmt, clippy
         # Add cross-compilation targets for macOS universal binary validation
-        targets: ${{ matrix.os == 'macos-14' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+        targets: ${{ matrix.os == 'macos-15' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
     - name: Install system dependencies (Ubuntu)
       if: matrix.os == 'ubuntu-latest'
@@ -71,7 +71,7 @@ jobs:
         sudo apt-get install -y libwebkit2gtk-4.1-dev 2>/dev/null || sudo apt-get install -y libwebkit2gtk-4.0-dev
 
     - name: Install system dependencies (macOS)
-      if: matrix.os == 'macos-14'
+      if: matrix.os == 'macos-15'
       run: |
         # cmake: Required for whisper-rs (whisper.cpp) compilation
         # pkg-config: Required for locating system libraries
@@ -108,7 +108,7 @@ jobs:
       uses: Swatinem/rust-cache@v2
       with:
         # Include OS, Rust version, target triple for accurate caching
-        prefix-key: "v1-rust-${{ matrix.os }}-${{ env.RUST_VERSION }}-${{ matrix.os == 'macos-14' && 'universal-apple-darwin' || matrix.os == 'windows-2022' && 'x86_64-pc-windows-msvc' || 'x86_64-unknown-linux-gnu' }}"
+        prefix-key: "v1-rust-${{ matrix.os }}-${{ env.RUST_VERSION }}-${{ matrix.os == 'macos-15' && 'universal-apple-darwin' || matrix.os == 'windows-2022' && 'x86_64-pc-windows-msvc' || 'x86_64-unknown-linux-gnu' }}"
         # Cache the target directory
         cache-targets: true
         # Also cache ~/.cargo/bin for installed tools
@@ -136,7 +136,7 @@ jobs:
     # Test macos-permissions feature on macOS only (uses objc/cocoa bindings)
     # CRITICAL: This feature was previously untested - now validated on macOS CI
     - name: Run tests (macos-permissions feature)
-      if: matrix.os == 'macos-14'
+      if: matrix.os == 'macos-15'
       run: cargo test ${{ matrix.test_flags }} --no-default-features --features macos-permissions
 
     # Test linux-permissions feature on Linux only (xdg-desktop-portal, D-Bus)
@@ -164,7 +164,7 @@ jobs:
       run: cargo test ${{ matrix.test_flags }} --no-default-features --features "voice-local,nats,security,json-ld,linux-permissions"
 
     - name: Run tests (combined features - macOS)
-      if: matrix.os == 'macos-14'
+      if: matrix.os == 'macos-15'
       run: cargo test ${{ matrix.test_flags }} --no-default-features --features "voice-local,nats,security,json-ld,macos-permissions"
 
     # Windows combined features test (includes windows-permissions)
@@ -233,8 +233,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        # Pin macOS to macos-14 (ARM/Sonoma) and Windows to windows-2022 for reproducibility
-        os: [ubuntu-latest, windows-2022, macos-14]
+        # Pin macOS to macos-15 (ARM/Sequoia) and Windows to windows-2022 for reproducibility
+        os: [ubuntu-latest, windows-2022, macos-15]
 
     steps:
     - uses: actions/checkout@v4
@@ -244,7 +244,7 @@ jobs:
       with:
         toolchain: ${{ env.RUST_VERSION }}
         # Add cross-compilation targets for macOS universal binary validation
-        targets: ${{ matrix.os == 'macos-14' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+        targets: ${{ matrix.os == 'macos-15' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
     - name: Install system dependencies (Ubuntu)
       if: matrix.os == 'ubuntu-latest'
@@ -259,7 +259,7 @@ jobs:
         sudo apt-get install -y libwebkit2gtk-4.1-dev 2>/dev/null || sudo apt-get install -y libwebkit2gtk-4.0-dev
 
     - name: Install system dependencies (macOS)
-      if: matrix.os == 'macos-14'
+      if: matrix.os == 'macos-15'
       run: |
         # cmake: Required for whisper-rs (whisper.cpp) compilation
         # pkg-config: Required for locating system libraries
@@ -319,7 +319,7 @@ jobs:
     # Stage dummy sidecar binaries for CI to enable full GUI build validation
     # This catches linking errors that cargo check would miss
     - name: Stage dummy sidecar for CI (macOS)
-      if: matrix.os == 'macos-14'
+      if: matrix.os == 'macos-15'
       run: |
         mkdir -p crates/gestura-gui/binaries
         # Create minimal executable stubs for Tauri sidecar validation
@@ -350,7 +350,7 @@ jobs:
       run: cargo build --release -p gestura-gui
 
     # - name: Build GUI (macOS with voice-local)
-    #   if: matrix.os == 'macos-14'
+    #   if: matrix.os == 'macos-15'
     #   run: cargo build --release -p gestura-gui
 
     # - name: Build GUI (Windows with voice-local)

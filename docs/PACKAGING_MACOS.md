@@ -344,7 +344,7 @@ The app is signed but not notarized:
 
 The release workflow (`.github/workflows/release.yml`) handles macOS builds automatically:
 
-1. **Runner**: Defaults to `macos-14`, but can be overridden with the `RELEASE_MACOS_RUNNER` repo/org variable
+1. **Runner**: Defaults to `macos-15`, but can be overridden with the `RELEASE_MACOS_RUNNER` repo/org variable
 2. **Dependencies**: Installs `cmake` and `pkg-config` via Homebrew
 3. **Universal CLI Build**: Builds `aarch64-apple-darwin` and `x86_64-apple-darwin` in separate target dirs, then combines them with `lipo`
 4. **Bundling**: Uses `scripts/package-mac.sh` so the same staging logic is shared by local packaging and CI

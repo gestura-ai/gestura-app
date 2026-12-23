@@ -360,7 +360,7 @@ The CI/CD system will automatically:
 The `.actrc` file maps platform runners to Ubuntu containers:
 ```
 -P macos-latest=catthehacker/ubuntu:act-latest
--P macos-14=catthehacker/ubuntu:act-latest
+-P macos-15=catthehacker/ubuntu:act-latest
 -P windows-latest=catthehacker/ubuntu:act-latest
 -P windows-2022=catthehacker/ubuntu:act-latest
 ```

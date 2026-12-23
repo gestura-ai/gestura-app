@@ -161,7 +161,7 @@ Each variable must be valid JSON for `runs-on`.
 
 Examples:
 
-- GitHub-hosted default: `["macos-14"]`
+- GitHub-hosted default: `["macos-15"]`
 - macOS self-hosted: `["self-hosted", "macOS", "arm64", "gestura-release"]`
 - Windows self-hosted: `["self-hosted", "Windows", "x64", "gestura-release"]`
 

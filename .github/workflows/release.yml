@@ -150,7 +150,7 @@ jobs:
   build-macos:
     name: Build macOS release artifacts
     needs: prepare
-    runs-on: ${{ fromJSON(vars.RELEASE_MACOS_RUNNER != '' && vars.RELEASE_MACOS_RUNNER || '["macos-14"]') }}
+    runs-on: ${{ fromJSON(vars.RELEASE_MACOS_RUNNER != '' && vars.RELEASE_MACOS_RUNNER || '["macos-15"]') }}
     timeout-minutes: 120
     env:
       TAG: ${{ needs.prepare.outputs.tag }}
