@@ -90,7 +90,10 @@
           "librsvg2-2",
           "libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37",
           "libxdo3"
-        ]
+        ],
+        "files": {
+          "/usr/bin/gestura": "binaries/gestura-x86_64-unknown-linux-gnu"
+        }
       },
       "rpm": {
         "depends": [
@@ -101,7 +104,10 @@
           "librsvg2",
           "libxdo",
           "webkit2gtk4.1"
-        ]
+        ],
+        "files": {
+          "/usr/bin/gestura": "binaries/gestura-x86_64-unknown-linux-gnu"
+        }
       }
     }
   }

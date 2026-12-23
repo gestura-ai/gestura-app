@@ -19,9 +19,8 @@ Both are declared in `crates/gestura-gui/tauri.conf.json`:
 ]
 ```
 
-On Linux, `externalBin` already puts the CLI on PATH at `/usr/bin/gestura`. Don't
-also map it under `linux.deb.files` or `linux.rpm.files`: the RPM bundler rejects
-a path that is added twice.
+On Linux, the DEB/RPM packages additionally install the CLI onto PATH by
+mapping the staged file into `usr/bin/gestura`.
 
 ## Naming convention (required by Tauri)
 
