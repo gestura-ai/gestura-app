@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Screen recording**: Windows recordings could not be opened, because the recorder was killed before it wrote the file's index. A region was ignored on Windows and Linux. The macOS app never found its bundled FFmpeg.
+- **Screen recording**: Windows recordings could not be opened, because the recorder was killed before it wrote the file's index. A region was ignored on Windows and Linux. The macOS app never found its bundled FFmpeg, and couldn't record on a Mac without a camera.
 - **Installer builds**: `@tauri-apps/api` moves to 2.11 to match the `tauri` 2.11 crate. Tauri's bundler refuses to build when the two differ, so no installer could be built from `dev`.
 - **Local speech (`whisper.cpp`) is built for a baseline CPU** instead of the build machine's own (`.cargo/config.toml`). Building for the machine's CPU failed on `macos-15` runners and could produce installers that crash on older processors.
 - **Security audit**: updated the locked versions of rustls, rustls-webpki, quinn, cookie, url, serde_json, webpki-roots, tokio and others with 2026 advisories. `async-nats` is built without its `nkeys` feature (connections use a URL only), which removes `curve25519-dalek` 4.x (RUSTSEC-2026-0620). The `RUSTSEC-2026-0049` exception is no longer needed and is gone.
