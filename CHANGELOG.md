@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Every merge into `dev` now builds installers** for macOS, Linux and Windows. They are kept as workflow artifacts labelled `vX.Y.Z-dev.<run number>`; public releases still come only from `v*` tags.
 - **Releases no longer start the `agent-evaluation` suite.** Set the repository variable `AGENT_EVAL_ON_RELEASE` to `true` to turn it back on.
-- CI and release builds use GitHub's `macos-15` runners; `macos-14` is no longer available and every macOS job was being cancelled. Windows packaging no longer needs `unzip`, which the Windows runners stopped shipping.
+- CI and release builds use GitHub's `macos-15` runners; `macos-14` is no longer available and every macOS job was being cancelled.
 - **The protocol crate and the TypeScript SDK moved to [`gestura-sdk`](https://github.com/gestura-ai/gestura-sdk)** (decision 2026-09-24; SSP v0.4 ratified 2026-09-25). `crates/gestura-protocol` and `sdk/` are gone from this repository; the workspace depends on `gestura-protocol` 0.4.0 from that repository (pinned by commit until tagged/published) and `gestura-core-ring` keeps re-exporting it as `protocol`. The payload enums are now `DeviceEvent` / `DeviceCommand` (the `Simulator*` names are deprecated aliases upstream; every use here is renamed). `SHARED_PROTOCOL_VERSION` is `0.4.0` — hosts never gated on it, and the ring keeps emitting `0.3.0` unchanged. The `Ring SDK (WASM + TypeScript)` CI job moved with the SDK; `crates/gestura-core-ring/PROTOCOL.md` is now a pointer.
 
 ### Fixed
