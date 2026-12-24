@@ -1,0 +1,24 @@
+name: Mac installer trial
+on: { push: { branches: [test/ffmpeg-mac] } }
+jobs:
+  package:
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Before the fix
+        run: bash scripts/trial.sh scripts/old-package-mac.sh --tag v0.0.1 --dist dist/old; echo "exit $?"
+        continue-on-error: true
+      - name: After the fix
+        run: |
+          bash scripts/trial.sh scripts/package-mac.sh --tag v0.0.1 --dist dist/new
+          ls -la dist/new
+          test ! -e "$(ls -d ${TMPDIR:-/tmp}/gestura-dmg-stage.* 2>/dev/null | tail -1)/Gestura.app" || ls -d ${TMPDIR:-/tmp}/gestura-dmg*
+          hdiutil attach -nobrowse -mountpoint /tmp/dmg dist/new/*.dmg; find /tmp/dmg/Gestura.app -type f
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build FFmpeg and record the screen
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install nasm
+          t=$(rustc -vV | sed -n 's/host: //p'); scripts/build-ffmpeg.sh $t "$PWD/ff" | tail -1
+          GESTURA_FFMPEG_PATH="$PWD/ff" cargo test -p gestura-core-tools --lib -- --ignored bundled_ffmpeg_records_the_screen
