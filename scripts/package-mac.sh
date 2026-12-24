@@ -370,28 +370,21 @@ apply_pkg_icon() {
 }
 
 # create_dmg builds a branded DMG that contains Gestura.app and an Applications symlink.
-create_dmg() {
-  local out_dir="$1"
-  local app_path
+# It runs in a subshell, so its cleanup runs once, when it ends or fails.
+create_dmg() (
+  out_dir="$1"
   app_path="$(find_app_bundle)"
 
-  local final_dmg="${out_dir}/${APP_DISPLAY_NAME}-${TAG}-universal.dmg"
-  local staging_dir
-  local tmp_rw_dmg
-  local mount_dir
-
+  final_dmg="${out_dir}/${APP_DISPLAY_NAME}-${TAG}-universal.dmg"
   staging_dir="$(mktemp -d "${TMPDIR:-/tmp}/gestura-dmg-stage.XXXXXX")"
   tmp_rw_dmg="$(mktemp "${TMPDIR:-/tmp}/gestura-dmg.XXXXXX.dmg")"
   mount_dir="$(mktemp -d "${TMPDIR:-/tmp}/gestura-dmg-mount.XXXXXX")"
 
   cleanup_dmg_artifacts() {
-    # A RETURN trap outlives the function that sets it. Left in place, it runs
-    # again when main returns, where these variables no longer exist.
-    trap - RETURN
     hdiutil detach "$mount_dir" >/dev/null 2>&1 || true
     rm -rf -- "$mount_dir" "$tmp_rw_dmg" "$staging_dir"
   }
-  trap cleanup_dmg_artifacts RETURN
+  trap cleanup_dmg_artifacts EXIT
 
   ditto "$app_path" "${staging_dir}/${APP_DISPLAY_NAME}.app"
   ln -s /Applications "${staging_dir}/Applications"
@@ -425,7 +418,7 @@ create_dmg() {
   "$DMG_FILE_ICON_HELPER" "$DMG_FILE_ICON_SOURCE" "$final_dmg"
 
   log_info "Wrote ${final_dmg}"
-}
+)
 
 # create_pkg builds a PKG that installs the GUI + CLI.
 create_pkg() {
