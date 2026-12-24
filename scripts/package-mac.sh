@@ -385,6 +385,9 @@ create_dmg() {
   mount_dir="$(mktemp -d "${TMPDIR:-/tmp}/gestura-dmg-mount.XXXXXX")"
 
   cleanup_dmg_artifacts() {
+    # A RETURN trap outlives the function that sets it. Left in place, it runs
+    # again when main returns, where these variables no longer exist.
+    trap - RETURN
     hdiutil detach "$mount_dir" >/dev/null 2>&1 || true
     rm -rf -- "$mount_dir" "$tmp_rw_dmg" "$staging_dir"
   }
